@@ -1,0 +1,8 @@
+gates/report.binpb
+gates/conformance-descriptor.binpb
+gates/report_s4_no_override_in_published_module.tsv
+gates/report_d2_undeclared_toolchain_leak.tsv
+gates/report_d3_unnamespaced_extension_repo.tsv
+gates/report_c1_atom_multi_version.tsv
+gates/report_s6_metadata_directory_drift.tsv
+gates/report_s7_pg_release_mixing.tsv
