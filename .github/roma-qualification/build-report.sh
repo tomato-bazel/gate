@@ -15,10 +15,12 @@ timestamp=$4
 [[ "$timestamp" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]]
 origin="https://github.com/tomato-bazel/bazel-registry@$registry_sha"
 projection=("$registry" "$PWD/gates/testdata/registry.ttl" --vendor "$PWD/vendor/bcr" --allow-unresolved)
-scratch=$(mktemp -d "${RUNNER_TEMP:?}/gate-report.XXXXXX")
-
 case "$engine" in
   bazel)
+    scratch=${BAZEL_OUTPUT_ROOT:-}
+    if [[ -z "$scratch" ]]; then
+      scratch=$(mktemp -d "${RUNNER_TEMP:?}/gate-report.XXXXXX")
+    fi
     bazel=(bazel --nosystem_rc --nohome_rc "--output_user_root=$scratch")
     local_flags=(--remote_cache= --remote_executor= --jobs=4)
     "${bazel[@]}" run "${local_flags[@]}" //crates/gate-snapshot:snapshot -- \

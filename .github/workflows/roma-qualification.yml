@@ -119,6 +119,7 @@ jobs:
         run: |
           set -euo pipefail
           scratch=$(mktemp -d "$RUNNER_TEMP/gate-bazel.XXXXXX")
+          printf 'BAZEL_OUTPUT_ROOT=%s\n' "$scratch" >> "$GITHUB_ENV"
           bazel --nosystem_rc --nohome_rc --output_user_root="$scratch" test \
             --remote_cache= --remote_executor= --jobs=4 //...
       - name: Build registry report with Bazel
