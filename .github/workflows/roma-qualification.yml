@@ -62,9 +62,9 @@ jobs:
           HOME: ${{ steps.isolated.outputs.home }}
           PATH: ${{ steps.isolated.outputs.path }}
         with:
-          version: v0.1.0-alpha.4
-          source: 2762ac4ccdffc9b9662a9b34afc92912874e0025
-          sha256: 34f5303bb65e19a06579f9d29842d399a93a7c680e5688c71bf6c1ccec5dfbc1
+          version: v0.1.0-alpha.5
+          source: 195f0694611e39d8be03514db83fa962baf196d5
+          sha256: eba5d5a3fe09b42e2e9200620c02efe97bfedfb328fa0e2928051f734eb03726
           release-token: ${{ steps.roma_read.outputs.token }}
           resolve-native-modules: 'true'
           registries: |
@@ -191,9 +191,9 @@ jobs:
           HOME: ${{ steps.isolated.outputs.home }}
           PATH: ${{ steps.isolated.outputs.path }}
         with:
-          version: v0.1.0-alpha.4
-          source: 2762ac4ccdffc9b9662a9b34afc92912874e0025
-          sha256: f4b2d114812949f9549e679df6f2f2c3dcf7ed7310052bd179aec98d522dfb3e
+          version: v0.1.0-alpha.5
+          source: 195f0694611e39d8be03514db83fa962baf196d5
+          sha256: 7f036fd03d080650e2dc534bf79e8df249c67a0d349eb9d5b23fbe637e9ffd53
           release-token: ${{ steps.roma_read.outputs.token }}
           resolve-native-modules: 'true'
           registries: |
