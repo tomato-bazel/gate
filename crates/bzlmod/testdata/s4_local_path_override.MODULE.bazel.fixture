@@ -6,7 +6,7 @@
 # hierarchy with the Jena reasoner (rules_jena), and exposes the
 # grounding tuples (class → superclasses, properties, domain/range) that
 # the NL→BGP parser is trained to target. Replaces the ad-hoc
-# savvi-studio schemaorg tooling.
+# a downstream application's schemaorg tooling.
 module(
     name = "rules_schema_org",
     version = "0.0.1",
