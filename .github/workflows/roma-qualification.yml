@@ -1,0 +1,233 @@
+name: Roma qualification
+
+on:
+  push:
+    branches: [ci/roma-qualification]
+    paths: [.github/roma-qualification/activate]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: roma-qualification-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  roma:
+    runs-on: boston-linux-x64-roma-ci
+    timeout-minutes: 90
+    outputs:
+      registry: ${{ steps.registry.outputs.sha }}
+      timestamp: ${{ steps.registry.outputs.timestamp }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Pin registry input
+        id: registry
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/tomato-bazel/bazel-registry.git "$RUNNER_TEMP/gate-registry"
+          echo "sha=$(git -C "$RUNNER_TEMP/gate-registry" rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "timestamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Isolate Roma environment
+        id: isolated
+        run: |
+          set -euo pipefail
+          home=$(mktemp -d "$RUNNER_TEMP/gate-roma-home.XXXXXX")
+          mkdir "$home/bin"
+          ln -s "$(command -v gh)" "$home/bin/gh"
+          path="$home/bin:$JAVA_HOME/bin:/usr/bin:/bin"
+          if PATH="$path" command -v bazel || PATH="$path" command -v bazelisk; then
+            echo "::error::Bazel launchers must be absent from the Roma lane."
+            exit 1
+          fi
+          printf 'home=%s\npath=%s\n' "$home" "$path" >> "$GITHUB_OUTPUT"
+      - uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        id: roma_read
+        with:
+          app-id: ${{ secrets.FASTVERK_APP_ID }}
+          private-key: ${{ secrets.FASTVERK_APP_PRIVATE_KEY }}
+          owner: tomato-bazel
+          repositories: roma
+          permission-contents: read
+      - uses: tomato-bazel/setup-tbzl/roma@d4198ff8b1317fa5d1f86e5b2bbe9d2d51d139ab
+        id: roma
+        env:
+          HOME: ${{ steps.isolated.outputs.home }}
+          PATH: ${{ steps.isolated.outputs.path }}
+        with:
+          version: v0.1.0-alpha.6
+          source: 2b152d318b73d8aacaadf247d90318f7e8566f18
+          sha256: 194c2509e2abafbe978536d2654f8ecbd9978dbd50dcbfc46bb68e77d19cee29
+          release-token: ${{ steps.roma_read.outputs.token }}
+          resolve-native-modules: 'true'
+          registries: |
+            https://registry.tbzl.dev/
+            https://bcr.bazel.build/
+          build-args: |
+            --define=java_language_version=17
+            --define=java_runtime_version=remotejdk_17
+            --define=tool_java_language_version=17
+            --define=tool_java_runtime_version=remotejdk_17
+            //...
+          test-args: |
+            --define=java_language_version=17
+            --define=java_runtime_version=remotejdk_17
+            --define=tool_java_language_version=17
+            --define=tool_java_runtime_version=remotejdk_17
+            //...
+      - name: Build registry report with Roma
+        env:
+          HOME: ${{ steps.isolated.outputs.home }}
+          PATH: ${{ steps.isolated.outputs.path }}
+          ROMA: ${{ steps.roma.outputs.executable }}
+          ROMA_MODULE_SOURCES: ${{ steps.roma.outputs.module-sources }}
+          REGISTRY_SHA: ${{ steps.registry.outputs.sha }}
+          REPORT_TIMESTAMP: ${{ steps.registry.outputs.timestamp }}
+        run: |
+          set -euo pipefail
+          bash .github/roma-qualification/build-report.sh roma "$RUNNER_TEMP/gate-registry" "$REGISTRY_SHA" "$REPORT_TIMESTAMP"
+          bash .github/roma-qualification/collect-report.sh roma-out/bin "$RUNNER_TEMP/gate-roma-evidence"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: gate-roma-report-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/gate-roma-evidence
+          if-no-files-found: error
+
+  bazel:
+    if: ${{ !cancelled() && needs.roma.outputs.registry != '' }}
+    needs: roma
+    runs-on: boston-linux-x64-roma-ci
+    timeout-minutes: 90
+    env:
+      REGISTRY_SHA: ${{ needs.roma.outputs.registry }}
+      REPORT_TIMESTAMP: ${{ needs.roma.outputs.timestamp }}
+      USE_BAZEL_VERSION: '9.2.0'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: bazel-contrib/setup-bazel@bbf8fe8b219f642c7f8bc673215f28eb1d9dec51
+      - name: Test with isolated Bazel
+        run: |
+          set -euo pipefail
+          scratch=$(mktemp -d "$RUNNER_TEMP/gate-bazel.XXXXXX")
+          printf 'BAZEL_OUTPUT_ROOT=%s\n' "$scratch" >> "$GITHUB_ENV"
+          bazel --nosystem_rc --nohome_rc --output_user_root="$scratch" test \
+            --remote_cache= --remote_executor= --jobs=4 //...
+      - name: Build registry report with Bazel
+        run: |
+          set -euo pipefail
+          registry="$RUNNER_TEMP/gate-registry"
+          git init "$registry"
+          git -C "$registry" fetch --depth 1 https://github.com/tomato-bazel/bazel-registry.git "$REGISTRY_SHA"
+          git -C "$registry" checkout --detach FETCH_HEAD
+          bash .github/roma-qualification/build-report.sh bazel "$registry" "$REGISTRY_SHA" "$REPORT_TIMESTAMP"
+          bash .github/roma-qualification/collect-report.sh bazel-bin "$RUNNER_TEMP/gate-bazel-evidence"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: gate-bazel-report-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/gate-bazel-evidence
+          if-no-files-found: error
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: gate-roma-report-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/gate-roma-evidence
+      - name: Compare projected RDF and report products
+        run: |
+          set -euo pipefail
+          oracle="$RUNNER_TEMP/gate-bazel-evidence"
+          candidate="$RUNNER_TEMP/gate-roma-evidence"
+          bash .github/roma-qualification/compare-report.sh \
+            "$oracle" "$candidate" "$oracle/registry.ttl" "$candidate/registry.ttl"
+          cmp "$oracle/pages/conformance.binpb" "$candidate/pages/conformance.binpb"
+          cmp "$oracle/pages/conformance-descriptor.binpb" "$candidate/pages/conformance-descriptor.binpb"
+
+  roma-macos:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify native Apple Silicon
+        run: test "$(uname -s)/$(uname -m)" = Darwin/arm64
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Isolate Roma environment
+        id: isolated
+        run: |
+          set -euo pipefail
+          home=$(mktemp -d "$RUNNER_TEMP/gate-roma-home.XXXXXX")
+          mkdir "$home/bin"
+          ln -s "$(command -v gh)" "$home/bin/gh"
+          path="$home/bin:$JAVA_HOME/bin:/usr/bin:/bin"
+          if PATH="$path" command -v bazel || PATH="$path" command -v bazelisk; then
+            echo "::error::Bazel launchers must be absent from the Roma lane."
+            exit 1
+          fi
+          printf 'home=%s\npath=%s\n' "$home" "$path" >> "$GITHUB_OUTPUT"
+      - uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        id: roma_read
+        with:
+          app-id: ${{ secrets.FASTVERK_APP_ID }}
+          private-key: ${{ secrets.FASTVERK_APP_PRIVATE_KEY }}
+          owner: tomato-bazel
+          repositories: roma
+          permission-contents: read
+      - uses: tomato-bazel/setup-tbzl/roma@d4198ff8b1317fa5d1f86e5b2bbe9d2d51d139ab
+        id: roma
+        env:
+          HOME: ${{ steps.isolated.outputs.home }}
+          PATH: ${{ steps.isolated.outputs.path }}
+        with:
+          version: v0.1.0-alpha.6
+          source: 2b152d318b73d8aacaadf247d90318f7e8566f18
+          sha256: 2f2c7baf765ec42c17bd5e98da1c14b0238c459c08bf76f5d0621da47ee8121b
+          release-token: ${{ steps.roma_read.outputs.token }}
+          resolve-native-modules: 'true'
+          registries: |
+            https://registry.tbzl.dev/
+            https://bcr.bazel.build/
+          build-args: |
+            --define=java_language_version=17
+            --define=java_runtime_version=remotejdk_17
+            --define=tool_java_language_version=17
+            --define=tool_java_runtime_version=remotejdk_17
+            //...
+          test-args: |
+            --define=java_language_version=17
+            --define=java_runtime_version=remotejdk_17
+            --define=tool_java_language_version=17
+            --define=tool_java_runtime_version=remotejdk_17
+            //...
+
+  bazel-macos:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      USE_BAZEL_VERSION: '9.2.0'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify native Apple Silicon
+        run: test "$(uname -s)/$(uname -m)" = Darwin/arm64
+      - uses: bazel-contrib/setup-bazel@bbf8fe8b219f642c7f8bc673215f28eb1d9dec51
+      - name: Test with isolated Bazel
+        run: |
+          set -euo pipefail
+          scratch=$(mktemp -d "$RUNNER_TEMP/gate-bazel.XXXXXX")
+          bazel --nosystem_rc --nohome_rc --output_user_root="$scratch" test \
+            --remote_cache= --remote_executor= --jobs=4 //...
