@@ -6,6 +6,11 @@ published bazel-registry entries.
 
 ## Unreleased
 
+### Fixed
+- `bzlmod::SourceJson`: `patches` is a map from file name to integrity, as in
+  Bazel's registry format, not a list. A version with patches stopped the
+  projection of the whole registry.
+
 ### Added
 - `bzlmod` crate: `MODULE.bazel` evaluation over starlark-rust in a restricted
   dialect (no `def`, no `load`), replacing regex scraping. Captures the

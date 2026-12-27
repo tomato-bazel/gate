@@ -39,8 +39,9 @@ pub struct SourceJson {
     /// disk, matching `http_archive`'s attr.
     #[serde(rename = "type", default, skip_serializing_if = "Option::is_none")]
     pub archive_type: Option<String>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub patches: Vec<String>,
+    /// File name under `<version>/patches/` to its integrity, as Bazel reads it.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub patches: BTreeMap<String, String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub patch_strip: Option<u32>,
 }
@@ -357,6 +358,17 @@ mod tests {
         assert_eq!(src.archive_type.as_deref(), Some("tar.gz"));
         let out = serde_json::to_string(&src).unwrap();
         assert!(out.contains(r#""type":"tar.gz""#), "got {out}");
+    }
+
+    #[test]
+    fn source_json_round_trips_patches() {
+        // An upstream module with our patches on top. Bazel maps each file to
+        // its integrity; it is not a list of names.
+        let json = r#"{"integrity":"sha256-x","strip_prefix":"","url":"https://e/a.tar.gz","patches":{"one_rustc.patch":"sha256-y"},"patch_strip":1}"#;
+        let src: SourceJson = serde_json::from_str(json).unwrap();
+        assert_eq!(src.patches["one_rustc.patch"], "sha256-y");
+        assert_eq!(src.patch_strip, Some(1));
+        assert_eq!(serde_json::to_string(&src).unwrap(), json);
     }
 
     #[test]
