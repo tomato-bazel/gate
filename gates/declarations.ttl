@@ -30,6 +30,20 @@
 # module, so every toolchain it registers is in scope by construction.
 [] gate:toolchainProviderFor "rules_jena" .
 
+# ── Upstream releases this registry publishes with patches ─────────────────────
+#
+# `rules_rust` 0.76.2.tbzl.1 is upstream's archive plus a small patch. Its
+# MODULE.bazel is upstream's, so what it registers, names and depends on are
+# upstream's choices, and D2, D3 and C1 judge it as they judge a module that
+# resolves from the BCR: not as a module of ours. It also stays a third-party
+# atom, so our own modules still have to agree on one version of it.
+#
+# S4, S6 and S7 still apply, because they are about the registry entry.
+#
+# By NAME, like the others. Only for a module whose archive is upstream's own: a
+# fork we develop is ours, and has to pass.
+[] gate:patchedUpstream "rules_rust" .
+
 # ── S7: modules versioned by POSTGRES RELEASE, not semver ──────────────────────
 #
 # `<pg_major>.<pg_minor>.<patch>`, so a consumer picks a Postgres release and

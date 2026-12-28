@@ -119,6 +119,47 @@
     gate:selectionVersion "9.1.0" ;
     gate:selectionExternal true .
 
+# --- D2, D3 and C1 on an upstream release published with patches. ------------
+# `rules_patched` registers a toolchain, names a repo on a shared extension and
+# selects a third rules_java. None of that may appear. It is still an atom, so
+# the two versions of it that others select must.
+<https://tbzl.dev/m/rules_patched/2.0.0.tbzl.1> a gate:ModuleVersion, gate:RulesModule ;
+    gate:name "rules_patched" ;
+    gate:version "2.0.0.tbzl.1" ;
+    gate:isLatest true ;
+    gate:namespacePrefix "rules_patched", "patched" ;
+    gate:registersToolchain "@patched_toolchains//:all" ;
+    gate:usesExtension <https://tbzl.dev/ext/rules_patched/2.0.0.tbzl.1/0> .
+
+[] gate:patchedUpstream "rules_patched" .
+
+<https://tbzl.dev/ext/rules_patched/2.0.0.tbzl.1/0> a gate:ExtensionUsage ;
+    gate:extBzlFile "@rules_oci//oci:extensions.bzl" ;
+    gate:extName "oci" ;
+    gate:extDev false ;
+    gate:extIsForeign true ;
+    gate:introducesRepo "distroless_base" ;
+    gate:choseRepo "distroless_base" ;
+    gate:ofModule <https://tbzl.dev/m/rules_patched/2.0.0.tbzl.1> .
+
+<https://tbzl.dev/sel/rules_patched/2.0.0.tbzl.1/rules_java> a gate:Selection ;
+    gate:selectionRoot <https://tbzl.dev/m/rules_patched/2.0.0.tbzl.1> ;
+    gate:selectionAtom "rules_java" ;
+    gate:selectionVersion "7.0.0" ;
+    gate:selectionExternal true .
+
+<https://tbzl.dev/sel/a/1.0.0/rules_patched> a gate:Selection ;
+    gate:selectionRoot <https://tbzl.dev/m/bad_overrides/0.0.1> ;
+    gate:selectionAtom "rules_patched" ;
+    gate:selectionVersion "1.0.0" ;
+    gate:selectionExternal false .
+
+<https://tbzl.dev/sel/b/1.0.0/rules_patched> a gate:Selection ;
+    gate:selectionRoot <https://tbzl.dev/m/bad_toolchain/0.0.1> ;
+    gate:selectionAtom "rules_patched" ;
+    gate:selectionVersion "2.0.0.tbzl.1" ;
+    gate:selectionExternal false .
+
 # --- S6: all three shapes of metadata/directory drift. ------------------------
 # rules_cc_host, VERBATIM as the registry holds it: metadata and directories
 # agree perfectly, and 0.1.0 — its only version — is yanked with "cannot work as

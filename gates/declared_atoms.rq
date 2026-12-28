@@ -12,9 +12,12 @@ PREFIX gate: <https://tbzl.dev/ns/gate#>
 
 SELECT DISTINCT ?atom
 WHERE {
-  ?m gate:isLatest true .
+  ?m gate:isLatest true ;
+     gate:name ?module .
+  FILTER NOT EXISTS { [] gate:patchedUpstream ?module }
   { ?m gate:dependsOn ?d } UNION { ?m gate:devDependsOn ?d }
   ?d gate:name ?atom ;
-     gate:isExternal true .
+     gate:isExternal ?external .
+  FILTER(?external || EXISTS { [] gate:patchedUpstream ?atom })
 }
 ORDER BY ?atom

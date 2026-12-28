@@ -13,7 +13,10 @@ WHERE {
      gate:selectionRoot ?m ;
      gate:selectionAtom ?atom ;
      gate:selectionVersion ?version ;
-     gate:selectionExternal true .
+     gate:selectionExternal ?external .
   ?m gate:name ?module ; gate:isLatest true .
+  # Third-party as in the C1 gate, patched upstream releases included.
+  FILTER(?external || EXISTS { [] gate:patchedUpstream ?atom })
+  FILTER NOT EXISTS { [] gate:patchedUpstream ?module }
 }
 ORDER BY ?atom ?version ?module
