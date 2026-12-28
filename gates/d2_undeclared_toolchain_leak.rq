@@ -40,5 +40,7 @@ WHERE {
     ?d gate:toolchainProviderFor ?module ;
        gate:providesToolchain ?toolchain .
   }
+  # What a patched upstream release registers is upstream's choice.
+  FILTER NOT EXISTS { [] gate:patchedUpstream ?module }
 }
 ORDER BY ?module ?toolchain

@@ -11,6 +11,11 @@ published bazel-registry entries.
   Bazel's registry format, not a list. A version with patches stopped the
   projection of the whole registry.
 
+### Changed
+- `gate:patchedUpstream` in `declarations.ttl` names upstream releases this
+  registry publishes with patches, so far `rules_rust`. D2, D3 and C1 judge them
+  as upstream's modules, not as ours, and C1 keeps counting them as atoms.
+
 ### Added
 - `bzlmod` crate: `MODULE.bazel` evaluation over starlark-rust in a restricted
   dialect (no `def`, no `load`), replacing regex scraping. Captures the

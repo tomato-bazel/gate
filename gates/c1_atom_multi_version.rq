@@ -6,6 +6,10 @@
 # One version per atom means no incompatible co-selection is possible — which
 # makes this the only thing standing between a consumer and a silent break.
 #
+# A patched upstream release that this registry publishes (gate:patchedUpstream in
+# declarations.ttl) counts as third-party on both sides: its own graph is not one
+# of ours, and it is still an atom ours must agree on.
+#
 # Compares MVS results across every module graph in the registry, so it catches
 # transitive divergence a scan of declared pins would miss.
 PREFIX gate: <https://tbzl.dev/ns/gate#>
@@ -19,14 +23,30 @@ PREFIX gate: <https://tbzl.dev/ns/gate#>
 # labelling these as ordered would be a lie a remediator might act on.
 SELECT DISTINCT ?atom ?version_a ?version_b
 WHERE {
-  ?s1 a gate:Selection ;
-      gate:selectionAtom ?atom ;
-      gate:selectionVersion ?version_a ;
-      gate:selectionExternal true .
-  ?s2 a gate:Selection ;
-      gate:selectionAtom ?atom ;
-      gate:selectionVersion ?version_b ;
-      gate:selectionExternal true .
+  {
+    SELECT DISTINCT ?atom ?version_a
+    WHERE {
+      ?s a gate:Selection ;
+         gate:selectionRoot ?root ;
+         gate:selectionAtom ?atom ;
+         gate:selectionVersion ?version_a ;
+         gate:selectionExternal ?external .
+      FILTER(?external || EXISTS { [] gate:patchedUpstream ?atom })
+      FILTER NOT EXISTS { ?root gate:name ?name . [] gate:patchedUpstream ?name }
+    }
+  }
+  {
+    SELECT DISTINCT ?atom ?version_b
+    WHERE {
+      ?s a gate:Selection ;
+         gate:selectionRoot ?root ;
+         gate:selectionAtom ?atom ;
+         gate:selectionVersion ?version_b ;
+         gate:selectionExternal ?external .
+      FILTER(?external || EXISTS { [] gate:patchedUpstream ?atom })
+      FILTER NOT EXISTS { ?root gate:name ?name . [] gate:patchedUpstream ?name }
+    }
+  }
   FILTER(STR(?version_a) < STR(?version_b))
 }
 ORDER BY ?atom ?version_a ?version_b
